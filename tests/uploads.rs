@@ -100,6 +100,13 @@ struct Memo {
 
 #[derive(serde::Deserialize, Validate)]
 #[validate(anyone)]
+struct Badge {
+    #[validate(required, mimes(".png"))]
+    image: UploadedFile,
+}
+
+#[derive(serde::Deserialize, Validate)]
+#[validate(anyone)]
 struct Document {
     #[validate(required, mimes("image/*", "pdf"))]
     file: UploadedFile,
@@ -211,6 +218,9 @@ fn app_with(configure: impl FnOnce(&mut laravel::config::Config) + 'static) -> A
                 });
                 route.post("/memo", async |Valid(memo): Valid<Memo>| {
                     memo.file.client_name().to_owned()
+                });
+                route.post("/badge", async |Valid(badge): Valid<Badge>| {
+                    badge.image.client_name().to_owned()
                 });
                 route.post("/attachment", async |Valid(document): Valid<Document>| {
                     document.file.client_name().to_owned()
@@ -740,7 +750,7 @@ async fn file_rules_check_every_file_of_a_list_and_skip_a_missing_optional_file(
 }
 
 #[tokio::test]
-async fn extensions_match_with_or_without_a_leading_dot() {
+async fn file_types_match_with_or_without_a_leading_dot() {
     let app = app();
 
     app.post("/memo")
@@ -760,6 +770,11 @@ async fn extensions_match_with_or_without_a_leading_dot() {
             "file",
             "The file field must have one of the following extensions: .txt, md.",
         )]);
+    app.post("/badge")
+        .attach("image", Attachment::from_data(PNG, "badge.png"))
+        .await
+        .assert_ok()
+        .assert_see("badge.png");
 }
 
 #[tokio::test]

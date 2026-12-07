@@ -108,7 +108,7 @@ fn kilobytes(count: usize) -> u64 {
 }
 
 fn normalize(extension: &str) -> String {
-    let extension = extension.to_ascii_lowercase();
+    let extension = extension.strip_prefix('.').unwrap_or(extension).to_ascii_lowercase();
     if extension == "jpeg" {
         "jpg".to_owned()
     } else {
