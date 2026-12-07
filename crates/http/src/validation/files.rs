@@ -45,9 +45,13 @@ pub(super) fn extensions(field: &Field<'_>, extensions: &[String]) -> Option<Mes
     let failure = Message::rule("extensions").with("values", extensions.join(", "));
     every(field, failure, |file| {
         file.client_extension().is_some_and(|client| {
-            extensions
-                .iter()
-                .any(|extension| extension.eq_ignore_ascii_case(client))
+            // The file's extension has no dot, so `.csv` names the same extension as `csv`.
+            extensions.iter().any(|extension| {
+                extension
+                    .strip_prefix('.')
+                    .unwrap_or(extension)
+                    .eq_ignore_ascii_case(client)
+            })
         })
     })
 }

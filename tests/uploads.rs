@@ -93,6 +93,13 @@ struct Import {
 
 #[derive(serde::Deserialize, Validate)]
 #[validate(anyone)]
+struct Memo {
+    #[validate(required, extensions(".txt", "md"))]
+    file: UploadedFile,
+}
+
+#[derive(serde::Deserialize, Validate)]
+#[validate(anyone)]
 struct Document {
     #[validate(required, mimes("image/*", "pdf"))]
     file: UploadedFile,
@@ -201,6 +208,9 @@ fn app_with(configure: impl FnOnce(&mut laravel::config::Config) + 'static) -> A
                     portrait
                         .photo
                         .map_or("no photo".to_owned(), |photo| photo.client_name().to_owned())
+                });
+                route.post("/memo", async |Valid(memo): Valid<Memo>| {
+                    memo.file.client_name().to_owned()
                 });
                 route.post("/attachment", async |Valid(document): Valid<Document>| {
                     document.file.client_name().to_owned()
@@ -726,6 +736,29 @@ async fn file_rules_check_every_file_of_a_list_and_skip_a_missing_optional_file(
         .assert_invalid_messages(&[(
             "contacts",
             "The contacts field must have one of the following extensions: csv.",
+        )]);
+}
+
+#[tokio::test]
+async fn extensions_match_with_or_without_a_leading_dot() {
+    let app = app();
+
+    app.post("/memo")
+        .attach("file", Attachment::from_data("Just text", "todo.TXT"))
+        .await
+        .assert_ok()
+        .assert_see("todo.TXT");
+    app.post("/memo")
+        .attach("file", Attachment::from_data("Just text", "todo.md"))
+        .await
+        .assert_ok()
+        .assert_see("todo.md");
+    app.post("/memo")
+        .attach("file", Attachment::from_data("Just text", "todo.csv"))
+        .await
+        .assert_invalid_messages(&[(
+            "file",
+            "The file field must have one of the following extensions: .txt, md.",
         )]);
 }
 
